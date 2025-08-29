@@ -1,13 +1,25 @@
+import 'dart:convert';
+
+import 'package:assignment3_crud/model/product_model.dart';
+import 'package:assignment3_crud/utils/urls.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart';
+
+import '../widgets/snackbar_message.dart';
 
 class ProductUpdateScreen extends StatefulWidget {
-  const ProductUpdateScreen({super.key});
+  final ProductModel productModel;
+  const ProductUpdateScreen({super.key, required this.productModel});
 
   @override
   State<ProductUpdateScreen> createState() => _ProductUpdateScreenState();
 }
 
 class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
+
+
+
+  bool _updateProductInProgress = false;
   // make a global key for form. so that you can validate all the field via one key!
   final GlobalKey<FormState> _updatedFormKey = GlobalKey<FormState>();
 
@@ -18,6 +30,17 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
   final TextEditingController _updatePriceController = TextEditingController();
   final TextEditingController _updateImgUrlController = TextEditingController();
   //-----------
+
+  @override
+  void initState() {
+    super.initState();
+
+    _updateNameController.text = widget.productModel.name ?? '';
+    _updateCodeController.text = widget.productModel.code.toString() ?? '';
+    _updateQtyController.text = widget.productModel.quantity.toString() ?? '';
+    _updatePriceController.text = widget.productModel.unitPrice.toString() ?? '';
+    _updateImgUrlController.text = widget.productModel.image ?? '';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +71,7 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
                   keyboardType: TextInputType.text,
                   controller: _updateNameController,
                   decoration: InputDecoration(
-                    hintText: "Enter product name",
+                    //hintText: widget.productModel.name,
                     border: OutlineInputBorder(),
                     enabledBorder: OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.black),
@@ -66,7 +89,7 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
                   keyboardType: TextInputType.number,
                   controller: _updateCodeController,
                   decoration: InputDecoration(
-                    hintText: "Enter product code",
+                    //hintText: "Code: ${widget.productModel.code}",
                     border: OutlineInputBorder(),
                     enabledBorder: OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.black),
@@ -84,7 +107,7 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
                   keyboardType: TextInputType.number,
                   controller: _updateQtyController,
                   decoration: InputDecoration(
-                    hintText: "Enter product qty",
+                    //hintText: "Quantity: ${widget.productModel.quantity}",
                     border: OutlineInputBorder(),
                     enabledBorder: OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.black),
@@ -102,7 +125,7 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
                   keyboardType: TextInputType.number,
                   controller: _updatePriceController,
                   decoration: InputDecoration(
-                    hintText: "Enter product price",
+                    //hintText: "Price: ${widget.productModel.unitPrice}",
                     border: OutlineInputBorder(),
                     enabledBorder: OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.black),
@@ -119,7 +142,7 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
                   keyboardType: TextInputType.text,
                   controller: _updateImgUrlController,
                   decoration: InputDecoration(
-                    hintText: "Enter product url",
+                    //hintText: widget.productModel.image,
                     border: OutlineInputBorder(),
                     enabledBorder: OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.black),
@@ -136,21 +159,25 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
                 SizedBox(
                   width: 200,
                   height: 50,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (_updatedFormKey.currentState!.validate() == false) {
-                        return;
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      elevation: 5,
+                  child: Visibility(
+                    visible: _updateProductInProgress == false,
+                    replacement: Center(
+                      child: CircularProgressIndicator(),
                     ),
-                    child: Text(
-                      "Update Product",
-                      style: TextStyle(fontSize: 20),
+                    child: ElevatedButton(
+                      onPressed: () {
+                        _updateProduct();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        elevation: 5,
+                      ),
+                      child: Text(
+                        "Update Product",
+                        style: TextStyle(fontSize: 20),
+                      ),
                     ),
                   ),
                 ),
@@ -162,6 +189,71 @@ class _ProductUpdateScreenState extends State<ProductUpdateScreen> {
     );
   }
 
+
+  Future<void> _updateProduct() async {
+
+    if (_updatedFormKey.currentState!.validate() == false){
+      return;
+    }
+
+    _updateProductInProgress = true;
+    setState(() {});
+
+
+    try{
+      //
+      Uri uri = Uri.parse("http://35.73.30.144:2008/api/v1/UpdateProduct/${widget.productModel.id}");
+
+      int totalPrice = int.parse(_updatePriceController.text.trim()) * int.parse(_updateQtyController.text.trim());
+      // make a request body for updated product
+      Map<String,dynamic> updateRequestBody = {
+        "ProductName": _updateNameController.text.trim(),
+        "ProductCode": int.parse(_updateCodeController.text.trim()),
+        "Img": _updateImgUrlController.text.trim(),
+        "Qty": int.parse(_updateQtyController.text.trim()),
+        "UnitPrice": int.parse(_updatePriceController.text.trim()),
+        "TotalPrice": totalPrice,
+      };
+
+      Response response = await post(
+          uri,
+          headers: {
+            'Content-Type' : 'application/json'
+          },
+          body: jsonEncode(updateRequestBody)
+      );
+
+      debugPrint(response.statusCode.toString());
+      debugPrint(response.body);
+
+      if (response.statusCode == 200){
+        _clearFormField();
+        showSnackBarMessage(context, "Product update Successfully");
+        Navigator.pop(context);
+
+        setState(() {
+          _updateProductInProgress = false;
+        });
+      }
+
+
+      //
+    } catch(e){
+      print(e);
+      showSnackBarMessage(context, "An error occurred: $e");
+    }
+
+
+
+  }
+
+  void _clearFormField(){
+    _updateNameController.clear();
+    _updateCodeController.clear();
+    _updateQtyController.clear();
+    _updatePriceController.clear();
+    _updateImgUrlController.clear();
+  }
   @override
   void dispose() {
     // ensure that all the controller are disposed

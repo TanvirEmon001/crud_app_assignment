@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:assignment3_crud/utils/urls.dart';
+import 'package:assignment3_crud/widgets/snackbar_message.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart';
 
 class AddProductsScreen extends StatefulWidget {
   const AddProductsScreen({super.key});
@@ -8,6 +13,8 @@ class AddProductsScreen extends StatefulWidget {
 }
 
 class _AddProductsScreenState extends State<AddProductsScreen> {
+  // product progress indicator
+  bool _addProductProgress = false;
 
   // make a global key for form. so that you can validate all the field via one key!
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -142,21 +149,23 @@ class _AddProductsScreenState extends State<AddProductsScreen> {
                 SizedBox(
                   width: 200,
                   height: 50,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (_formKey.currentState!.validate() == false) {
-                        return;
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      elevation: 5,
+                  child: Visibility(
+                    visible: _addProductProgress == false,
+                    replacement: Center(
+                      child: CircularProgressIndicator(),
                     ),
-                    child: Text(
-                      "Insert Product",
-                      style: TextStyle(fontSize: 20),
+                    child: ElevatedButton(
+                      onPressed: () => _addProductButtonOnTap(),
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        elevation: 5,
+                      ),
+                      child: Text(
+                        "Insert Product",
+                        style: TextStyle(fontSize: 20),
+                      ),
                     ),
                   ),
                 ),
@@ -166,6 +175,74 @@ class _AddProductsScreenState extends State<AddProductsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _addProductButtonOnTap() async {
+    if (_formKey.currentState!.validate() == false) {
+      return;
+    }
+
+    // when user click the button product in progress will begin here so make it true and call set state
+    _addProductProgress = true;
+    setState(() {});
+
+    Uri uri = Uri.parse(Urls.createProductUrl);
+
+    //total price
+    int totalPrice = int.parse(_productQtyController.text.trim()) * int.parse(_productPriceController.text.trim());
+
+
+    // make a request body for product
+    Map<String,dynamic> requestBody = {
+      "ProductName": _productNameController.text.trim(),
+      "ProductCode": int.parse(_productCodeController.text.trim()),
+      "Img": _productImgUrlController.text.trim(),
+      "Qty": int.parse(_productQtyController.text.trim()),
+      "UnitPrice": int.parse(_productPriceController.text.trim()),
+      "TotalPrice": totalPrice,
+    };
+
+    // now make a response and this will be a asynchronous operation
+    Response response = await post(
+      // There are 3 things you have to pass: 1. uri(Your api url), 2. header and 3. body (you have to encode the body to json)
+      uri,
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: jsonEncode(requestBody),
+    );
+
+    // print the status code
+    print(response.statusCode);
+    print(response.body);//this will print your all data which you send to server
+
+    // now compare the status code, if everything is okay then clear the all text fields
+    if (response.statusCode == 200){
+      // now the question is why only 200??
+      // because this is the standard response for successful HTTP requests, so that's why we compare 200
+      final decodedJson = jsonDecode(response.body);
+      if (decodedJson['status'] == 'success'){
+        _clearFormField();
+        showSnackBarMessage(context, "Product created Successfully");
+      } else {
+        String errorMessage = decodedJson['data'];
+
+        showSnackBarMessage(context, errorMessage);
+      }
+    }
+
+    // now set it to false
+    _addProductProgress = false;
+    setState(() {});
+
+  }
+
+  void _clearFormField(){
+    _productCodeController.clear();
+    _productNameController.clear();
+    _productQtyController.clear();
+    _productPriceController.clear();
+    _productImgUrlController.clear();
   }
 
   @override
